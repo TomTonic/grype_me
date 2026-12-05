@@ -30,7 +30,7 @@ RUN mkdir -p /opt/runtime/app/.cache/grype /opt/runtime/app/tmp /opt/runtime/git
 #
 # Using Bookworm here could reuse a Debian base layer, but cache reuse is mostly
 # a build-time performance optimization and does not improve runtime security.
-FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS grype-installer
+FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS grype-installer
 
 ARG GRYPE_CACHEBUST
 
