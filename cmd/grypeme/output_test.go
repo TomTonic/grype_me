@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json/v2"
 	"os"
 	"path/filepath"
 	"strings"
@@ -317,6 +318,44 @@ func TestGenerateBadgeJSON(t *testing.T) {
 	}
 }
 
+// TestGenerateBadgeJSONFormat verifies that the gist badge keeps rendering in
+// users' READMEs: shields.io reads the file as published, so its fields and
+// encoding must stay stable.
+//
+// This test covers generateBadgeJSON in output.go, whose result is uploaded to
+// the gist and consumed by the shields.io endpoint badge.
+//
+// It compares the complete output for a typical scan, including the unescaped
+// emoji in the label.
+func TestGenerateBadgeJSONFormat(t *testing.T) {
+	got := generateBadgeJSON(VulnerabilityStats{Total: 2, High: 2}, "0.87.0", "2026-01-30T12:00:00Z", "release")
+	want := `{"schemaVersion":1,"label":"✊ grype 0.87.0","message":"db 2026-01-30: 2 high CVEs in release","color":"orange"}`
+	if got != want {
+		t.Errorf("generateBadgeJSON() = %s, want %s", got, want)
+	}
+}
+
+// TestGenerateBadgeJSONEscaping verifies that unusual characters in scan
+// metadata cannot break the gist badge.
+//
+// This test covers generateBadgeJSON in output.go, which embeds the Grype
+// version reported by the scanner into the shields.io endpoint file.
+//
+// It passes quotes, backslashes and control characters and asserts that the
+// result is valid JSON that decodes to the original label.
+func TestGenerateBadgeJSONEscaping(t *testing.T) {
+	version := "1.0 \"x\" \\ \r\n\t\x01"
+	got := generateBadgeJSON(VulnerabilityStats{}, version, "", "head")
+
+	var badge endpointBadge
+	if err := json.Unmarshal([]byte(got), &badge); err != nil {
+		t.Fatalf("generateBadgeJSON() is not valid JSON: %v\n%s", err, got)
+	}
+	if want := buildBadgeLabel(version); badge.Label != want {
+		t.Errorf("label = %q, want %q", badge.Label, want)
+	}
+}
+
 func TestGenerateReport(t *testing.T) {
 	output := &GrypeOutput{
 		Matches: []GrypeMatch{
@@ -423,27 +462,6 @@ func TestTruncate(t *testing.T) {
 			got := truncate(tt.input, tt.maxLen)
 			if got != tt.want {
 				t.Errorf("truncate(%q, %d) = %q, want %q", tt.input, tt.maxLen, got, tt.want)
-			}
-		})
-	}
-}
-
-func TestEscapeJSON(t *testing.T) {
-	tests := []struct {
-		input string
-		want  string
-	}{
-		{`hello`, `hello`},
-		{`say "hi"`, `say \"hi\"`},
-		{"line1\nline2", `line1\nline2`},
-		{`back\slash`, `back\\slash`},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.input, func(t *testing.T) {
-			got := escapeJSON(tt.input)
-			if got != tt.want {
-				t.Errorf("escapeJSON(%q) = %q, want %q", tt.input, got, tt.want)
 			}
 		})
 	}

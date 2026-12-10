@@ -4,7 +4,7 @@ package main
 import (
 	"fmt"
 	"os"
-	"sort"
+	"slices"
 	"strings"
 )
 
@@ -67,7 +67,7 @@ func printDebugEnv() {
 		}
 	}
 
-	sort.Strings(relevantVars)
+	slices.Sort(relevantVars)
 	for _, envVar := range relevantVars {
 		fmt.Println(redactEnvVar(envVar))
 	}
@@ -77,13 +77,8 @@ func printDebugEnv() {
 
 // redactEnvVar masks sensitive environment variable values in debug output.
 func redactEnvVar(envVar string) string {
-	parts := strings.SplitN(envVar, "=", 2)
-	if len(parts) != 2 {
-		return envVar
-	}
-
-	key := parts[0]
-	if isSensitiveEnvKey(key) {
+	key, _, found := strings.Cut(envVar, "=")
+	if found && isSensitiveEnvKey(key) {
 		return key + "=***REDACTED***"
 	}
 
