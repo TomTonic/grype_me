@@ -289,3 +289,39 @@ func TestUpdateGist_VerifiesRequestHeaders(t *testing.T) {
 		t.Fatalf("UpdateGist() error = %v", err)
 	}
 }
+
+// TestUpdateGist_ReportWithLongNonASCIIDescription verifies that users still
+// get a fresh badge and report when a vulnerability description contains
+// non-ASCII text and is too long to be shown in full.
+//
+// This test covers the path from generateReport in output.go to UpdateGist in
+// gist.go. All gist files are sent in one request, and JSON encoding rejects
+// invalid UTF-8, so one badly shortened description would block the badge, the
+// report and the raw scan result alike.
+//
+// It places a two byte character on the position where the description is cut
+// and asserts that the upload succeeds with the character intact.
+func TestUpdateGist_ReportWithLongNonASCIIDescription(t *testing.T) {
+	var uploaded gistUpdateRequest
+	server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := json.UnmarshalRead(r.Body, &uploaded); err != nil {
+			t.Errorf("failed to decode request body: %v", err)
+		}
+		_ = json.MarshalWrite(w, gistResponse{})
+	}))
+	client := &GistClient{Token: "tok", HTTPClient: server.Client(), BaseURL: server.URL}
+
+	// "ü" starts at byte 78 and the report cuts descriptions after 79 characters.
+	prefix := strings.Repeat("a", 78) + "ü"
+	output := &GrypeOutput{Matches: []GrypeMatch{
+		makeMatch("CVE-2026-0001", "High", "pkg", "1.0", nil, prefix+" and more", ""),
+	}}
+	report := generateReport(output, VulnerabilityStats{Total: 1, High: 1}, "head", "")
+
+	if _, err := client.UpdateGist("abc", "b.json", "r.md", map[string]string{"r.md": report}); err != nil {
+		t.Fatalf("UpdateGist() error = %v", err)
+	}
+	if got := uploaded.Files["r.md"].Content; !strings.Contains(got, prefix+"…") {
+		t.Errorf("uploaded report lacks the shortened description %q:\n%s", prefix+"…", got)
+	}
+}
