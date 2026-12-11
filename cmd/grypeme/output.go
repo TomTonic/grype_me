@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // setOutputs writes scan results to GitHub Actions step outputs.
@@ -283,14 +284,16 @@ func severityOrder(severity string) int {
 }
 
 // truncate shortens a string to maxLen characters, appending "…" if truncated.
+// It counts runes, not bytes: a split multi-byte character is invalid UTF-8,
+// which makes the JSON encoding of the whole gist update fail.
 func truncate(s string, maxLen int) string {
-	if len(s) <= maxLen {
+	if utf8.RuneCountInString(s) <= maxLen {
 		return s
 	}
 	if maxLen <= 1 {
 		return "…"
 	}
-	return s[:maxLen-1] + "…"
+	return string([]rune(s)[:maxLen-1]) + "…"
 }
 
 // escapeJSON escapes a string for embedding in a JSON value.

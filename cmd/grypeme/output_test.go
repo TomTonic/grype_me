@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 )
 
 func TestSetOutputsIncludesRuntimePrivilegeInfo(t *testing.T) {
@@ -405,24 +406,42 @@ func TestSortMatches(t *testing.T) {
 	}
 }
 
+// TestTruncate verifies that long vulnerability descriptions are shortened in
+// the report without garbling umlauts, typographic quotes, emoji or other
+// non-ASCII text.
+//
+// This test covers truncate in output.go, which shortens CVE descriptions for
+// the Markdown report and API error bodies for log messages.
+//
+// It asserts that the limit counts characters rather than bytes, that the
+// ellipsis is only appended when text was removed, and that the result is
+// always valid UTF-8.
 func TestTruncate(t *testing.T) {
 	tests := []struct {
+		name   string
 		input  string
 		maxLen int
 		want   string
 	}{
-		{"short", 10, "short"},
-		{"exactly10!", 10, "exactly10!"},
-		{"this is too long", 10, "this is t…"},
-		{"", 10, ""},
-		{"ab", 1, "…"},
+		{"keeps short text", "short", 10, "short"},
+		{"keeps text of exactly the limit", "exactly10!", 10, "exactly10!"},
+		{"shortens long text", "this is too long", 10, "this is t…"},
+		{"keeps empty text", "", 10, ""},
+		{"returns only the ellipsis for a limit of one", "ab", 1, "…"},
+		{"counts characters instead of bytes", "äöüäöüäöüä", 10, "äöüäöüäöüä"},
+		{"never splits a two byte character", "abcü and more", 5, "abcü…"},
+		{"never splits a three byte character", "say “hello” to me", 6, "say “…"},
+		{"never splits a four byte character", "ok 🚀🚀🚀 done", 5, "ok 🚀…"},
 	}
 
 	for _, tt := range tests {
-		t.Run(tt.input, func(t *testing.T) {
+		t.Run(tt.name, func(t *testing.T) {
 			got := truncate(tt.input, tt.maxLen)
 			if got != tt.want {
 				t.Errorf("truncate(%q, %d) = %q, want %q", tt.input, tt.maxLen, got, tt.want)
+			}
+			if !utf8.ValidString(got) {
+				t.Errorf("truncate(%q, %d) returned invalid UTF-8: %q", tt.input, tt.maxLen, got)
 			}
 		})
 	}
