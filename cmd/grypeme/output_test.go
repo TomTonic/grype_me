@@ -94,6 +94,50 @@ func TestCopyOutputFile(t *testing.T) {
 	}
 }
 
+// TestResolveDestinationPath verifies where the output-file input puts the
+// scan result: relative paths land in the user's workspace, absolute paths
+// are kept as written.
+//
+// This test covers resolveDestinationPath in output.go, used both to write
+// the file and to report its location in the json-output step output.
+//
+// Each case sets or clears GITHUB_WORKSPACE and asserts the resolved path and
+// the workspace that confines it. The /github/workspace branch only exists
+// inside the action container and is not covered here.
+func TestResolveDestinationPath(t *testing.T) {
+	if _, err := os.Stat("/github/workspace"); err == nil {
+		t.Skip("running inside the action container")
+	}
+	workspace := t.TempDir()
+	cwd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	absolute := filepath.Join(t.TempDir(), "out.json")
+
+	tests := []struct {
+		name          string
+		envWorkspace  string
+		dest          string
+		wantPath      string
+		wantWorkspace string
+	}{
+		{"keeps an absolute path unconfined", workspace, absolute, absolute, ""},
+		{"resolves a relative path in the workspace", workspace, "r/out.json", filepath.Join(workspace, "r", "out.json"), workspace},
+		{"falls back to the working directory without workspace", "", "out.json", filepath.Join(cwd, "out.json"), ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("GITHUB_WORKSPACE", tt.envWorkspace)
+			gotPath, gotWorkspace := resolveDestinationPath(tt.dest)
+			if gotPath != tt.wantPath || gotWorkspace != tt.wantWorkspace {
+				t.Errorf("resolveDestinationPath(%q) = (%q, %q), want (%q, %q)",
+					tt.dest, gotPath, gotWorkspace, tt.wantPath, tt.wantWorkspace)
+			}
+		})
+	}
+}
+
 func TestValidatePathInWorkspace(t *testing.T) {
 	workspace := "/workspace"
 
