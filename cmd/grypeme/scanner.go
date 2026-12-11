@@ -76,6 +76,12 @@ func getArtifactTarget(config Config) (string, error) {
 		if err := validateImageSource(config.ImageSource); err != nil {
 			return "", err
 		}
+		// The image is the only target passed to grype without a prefix such
+		// as "dir:", so a leading dash would be parsed as a grype option.
+		// Image references never start with one.
+		if strings.HasPrefix(config.Image, "-") {
+			return "", fmt.Errorf("invalid image %q: must not start with '-'", config.Image)
+		}
 		return config.Image, nil
 	}
 
@@ -133,7 +139,9 @@ func runGrypeScan(config Config, target, outputPath string) error {
 
 	args := buildGrypeArgs(target, outputPath, config)
 
-	cmd := exec.Command("grype", args...)
+	// No shell is involved, and every target either carries a "dir:", "file:"
+	// or "sbom:" prefix or is an image checked not to start with "-".
+	cmd := exec.Command("grype", args...) //nolint:gosec // G204: see above
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 
@@ -190,7 +198,7 @@ func validateImageSource(source string) error {
 
 // parseGrypeOutput reads and parses the JSON output file from a Grype scan.
 func parseGrypeOutput(filePath string) (*GrypeOutput, error) {
-	data, err := os.ReadFile(filePath)
+	data, err := os.ReadFile(filePath) //nolint:gosec // G304: our own temp file from executeScan
 	if err != nil {
 		return nil, fmt.Errorf("failed to read output file: %w", err)
 	}

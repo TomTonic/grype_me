@@ -1,0 +1,24 @@
+# golangci-lint configuration. CI runs from cmd/grypeme; golangci-lint finds
+# this file by searching the parent directories.
+version: "2"
+
+linters:
+  # The default "standard" set (errcheck, govet, ineffassign, staticcheck,
+  # unused) stays enabled; these are added on top.
+  enable:
+    # Security checks; required by AGENTS.md. Findings that do not apply are
+    # silenced at the line with //nolint:gosec and a reason.
+    - gosec
+    # Keep the code on current Go idioms (see #256 and #259).
+    - intrange
+    - modernize
+    - perfsprint
+    - usetesting
+
+  exclusions:
+    rules:
+      # Tests write fixtures with ordinary permissions into t.TempDir() and
+      # read files from variables by design; gosec's findings there are noise.
+      - path: _test\.go
+        linters:
+          - gosec

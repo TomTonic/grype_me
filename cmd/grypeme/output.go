@@ -385,16 +385,19 @@ func validatePathInWorkspace(destPath, workspace string) error {
 func copyOutputFile(srcPath, destPath string) (string, error) {
 	resolvedDest, workspace := resolveDestinationPath(destPath)
 
-	data, err := os.ReadFile(srcPath)
+	data, err := os.ReadFile(srcPath) //nolint:gosec // G304: grype's result in our own temp file
 	if err != nil {
 		return "", fmt.Errorf("failed to read source: %w", err)
 	}
 
+	// The result must stay readable for later workflow steps, which run as
+	// the runner user, not as the UID this action drops to. It contains no
+	// secrets, only the scan result the user asked to keep.
 	if workspace == "" {
-		if err := os.MkdirAll(filepath.Dir(resolvedDest), 0755); err != nil {
+		if err := os.MkdirAll(filepath.Dir(resolvedDest), 0755); err != nil { //nolint:gosec // G301: see above
 			return "", fmt.Errorf("failed to create directory: %w", err)
 		}
-		if err := os.WriteFile(resolvedDest, data, 0644); err != nil {
+		if err := os.WriteFile(resolvedDest, data, 0644); err != nil { //nolint:gosec // G306: see above
 			return "", fmt.Errorf("failed to write destination: %w", err)
 		}
 		return resolvedDest, nil

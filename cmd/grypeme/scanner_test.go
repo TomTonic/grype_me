@@ -24,6 +24,7 @@ func TestDetermineScanTarget(t *testing.T) {
 	}{
 		{"image mode", Config{Image: "alpine:latest"}, "alpine:latest", false, ""},
 		{"image mode invalid source", Config{Image: "alpine:latest", ImageSource: "invalid"}, "", true, "invalid image-source"},
+		{"image that would be read as a grype option", Config{Image: "--output=table"}, "", true, "must not start with"},
 		{"path mode directory", Config{Path: tmpDir}, "dir:", false, ""},
 		{"path mode file", Config{Path: tmpFile}, "file:", false, ""},
 		{"sbom mode", Config{SBOM: "sbom.json"}, "sbom:", false, ""},
