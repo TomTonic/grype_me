@@ -88,7 +88,9 @@ func TestCheckoutToWorktreeStaysInsideTempDir(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			outside, err := os.MkdirTemp("", "outside-*")
+			// Not t.TempDir(): outside must be a sibling of the scan directory,
+			// which checkoutToWorktree creates directly in os.TempDir().
+			outside, err := os.MkdirTemp("", "outside-*") //nolint:usetesting // see above
 			if err != nil {
 				t.Fatal(err)
 			}

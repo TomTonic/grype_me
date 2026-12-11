@@ -44,7 +44,9 @@ CI runs these same commands (see `.github/workflows/_ci-test.yml` and
 ## Code Style
 
 - Follow standard Go conventions (`gofmt`, `go vet`).
-- Use `golangci-lint` with the project's lint configuration.
+- Use `golangci-lint` with the project's lint configuration (`.golangci.yml`
+  at the repository root; it adds `gosec`, `modernize`, `intrange`,
+  `perfsprint` and `usetesting` to the default set).
 - Keep functions focused and under 60 lines where practical.
 - Prefer returning errors over panicking.
 - Use Go's standard error wrapping: `fmt.Errorf("context: %w", err)`.
@@ -150,7 +152,10 @@ that reads as an assertion (e.g. `"returns error for empty input"`).
 
 - Never commit secrets, credentials, or API keys (`gist-token` and similar
   inputs must always come from GitHub Actions secrets, never be logged).
-- The `gosec` linter is enabled — do not disable it.
+- The `gosec` linter is enabled — do not disable it. Tests are excluded in
+  `.golangci.yml`. In production code, silence a finding only when it does
+  not apply, at the line and with a reason:
+  `//nolint:gosec // G304: our own temp file`.
 - Validate all external input at system boundaries (action inputs, Git refs,
   Grype/Gist API responses).
 - Use `crypto/rand` for security-sensitive randomness, not `math/rand`.

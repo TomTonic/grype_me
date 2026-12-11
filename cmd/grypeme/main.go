@@ -97,7 +97,7 @@ func executeScan(config Config, target string) (*GrypeOutput, []byte, error) {
 	}
 
 	// Read the raw JSON before parsing (for gist upload)
-	rawJSON, err := os.ReadFile(tmpFilePath)
+	rawJSON, err := os.ReadFile(tmpFilePath) //nolint:gosec // G304: temp file created above
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to read grype output: %w", err)
 	}
