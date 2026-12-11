@@ -139,9 +139,10 @@ func runGrypeScan(config Config, target, outputPath string) error {
 
 	err := cmd.Run()
 	if err != nil {
-		// Grype returns non-zero exit code when vulnerabilities are found.
-		// Check if output file was created to distinguish from actual errors.
-		if _, statErr := os.Stat(outputPath); statErr == nil {
+		// Grype exits non-zero when a --fail-on threshold is hit, but has then
+		// written its result. Only a non-empty result counts: the caller
+		// creates outputPath before the scan, so mere existence proves nothing.
+		if info, statErr := os.Stat(outputPath); statErr == nil && info.Size() > 0 {
 			fmt.Println("Grype scan completed (vulnerabilities found)")
 			return nil
 		}
