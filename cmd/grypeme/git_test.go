@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 
@@ -312,4 +313,67 @@ func setupRepoWithSymlink(t *testing.T) (string, string) {
 	}
 
 	return dir, tag
+}
+
+// TestDetermineScanTargetForRepositoryModes verifies that the scan input
+// picks the right source code to scan: the newest stable release by default,
+// any named tag or branch on request, with clear errors for refs that cannot
+// be scanned.
+//
+// This test covers handleRepoScan in git.go, reached through
+// determineScanTarget in scanner.go, which checks out the requested commit
+// into a temporary directory for Grype.
+//
+// Each case runs against a repository with the tags v1.0.0-alpha, v1.0.0 and
+// v1.10.0 (or an empty repository) and asserts which commit was checked out,
+// judged by the README content, or which error was returned.
+func TestDetermineScanTargetForRepositoryModes(t *testing.T) {
+	tests := []struct {
+		name        string
+		scan        string
+		emptyRepo   bool
+		wantReadme  string
+		wantErrText string
+	}{
+		{"scans the latest stable release by default", "", false, "higher minor", ""},
+		{"scans the latest stable release when asked", "latest_release", false, "higher minor", ""},
+		{"scans a named tag", "v1.0.0", false, "stable", ""},
+		{"rejects an invalid ref name", "v1..0", false, "", "invalid ref"},
+		{"reports a ref that does not exist", "v9.9.9", false, "", "failed to resolve ref"},
+		{"explains how to proceed without release tags", "", true, "", "scan: head"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.emptyRepo {
+				dir := t.TempDir()
+				if _, err := git.PlainInit(dir, false); err != nil {
+					t.Fatalf("PlainInit failed: %v", err)
+				}
+				t.Chdir(dir)
+			} else {
+				t.Chdir(setupTestRepoWithTags(t))
+			}
+
+			target, tempDir, err := determineScanTarget(Config{Scan: tt.scan})
+			if tempDir != "" {
+				t.Cleanup(func() { cleanupWorktree(tempDir) })
+			}
+			if tt.wantErrText != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantErrText) {
+					t.Fatalf("error = %v, want it to contain %q", err, tt.wantErrText)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("determineScanTarget() error = %v", err)
+			}
+			if target != "dir:"+tempDir {
+				t.Errorf("target = %q, want dir: plus the temp dir %q", target, tempDir)
+			}
+			readme, err := os.ReadFile(filepath.Join(tempDir, "README.md"))
+			if err != nil || string(readme) != tt.wantReadme {
+				t.Errorf("README.md = %q (err %v), want %q", readme, err, tt.wantReadme)
+			}
+		})
+	}
 }

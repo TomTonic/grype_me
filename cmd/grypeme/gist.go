@@ -20,12 +20,16 @@ type GistClient struct {
 	BaseURL    string       // API base URL (default: https://api.github.com)
 }
 
+// gistAPIBaseURL is the GitHub API used by NewGistClient. It is a variable
+// only so that tests of the full action run can point it at a fake server.
+var gistAPIBaseURL = "https://api.github.com"
+
 // NewGistClient creates a GistClient with the given token and sensible defaults.
 func NewGistClient(token string) *GistClient {
 	return &GistClient{
 		Token:      token,
 		HTTPClient: &http.Client{Timeout: 30 * time.Second},
-		BaseURL:    "https://api.github.com",
+		BaseURL:    gistAPIBaseURL,
 	}
 }
 
