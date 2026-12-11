@@ -90,6 +90,18 @@ valid after `setuid`/`setgid`, regardless of file ownership.
   - use a runner environment where `GITHUB_OUTPUT` is openable by root in-container
   - avoid custom runtime/mount hardening that blocks access to GitHub file-command mounts
 
+### 4. Confine File Writes to Their Directory
+The action writes files in two places whose content or path it does not fully control:
+
+- **Scan checkout** (`git.go`, `materializeCommitToDir`): when scanning `latest_release` or a tag/branch, the files of that commit are written into a temporary directory. Git refuses trees with `..` or with a path that runs through a symlink created by the same tree, but go-git returns such trees as stored. A crafted commit could otherwise place files anywhere the process may write, as root in `root-fallback` mode.
+- **`output-file`** (`output.go`, `copyOutputFile`): a relative path is resolved against the workspace. A textual check rejects `..`, but a symlink inside the workspace could still point out of it.
+
+Both write through an [`os.Root`](https://pkg.go.dev/os#Root) opened on the target directory. It resolves each path component relative to that directory and refuses every path, `..` or symlink, that would leave that directory. Symlinks from the repository are still recreated with their original target; `os.Root` only refuses to follow them for later writes.
+
+Absolute `output-file` paths are written as given; they are an explicit choice in the workflow file, not data from the scanned repository.
+
+Regression tests: `confinement_test.go`.
+
 ## Security Properties
 - No shell available in runtime image.
 - No package manager available in runtime image.
@@ -97,4 +109,5 @@ valid after `setuid`/`setgid`, regardless of file ownership.
 - Non-root execution for scan logic by default when `GITHUB_OUTPUT` can be pre-opened before dropping privileges.
 - Explicit root fallback path (warning + diagnostics) when the pre-open fails and strict mode is disabled.
 - Workspace write path handled explicitly for predictable artifact creation.
+- Scan checkouts and relative `output-file` writes cannot leave their directory, neither via `..` nor via symlinks.
 - HTTPS trust is explicitly configured for DB/API/registry/Git operations.

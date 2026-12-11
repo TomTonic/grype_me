@@ -256,15 +256,27 @@ func checkoutToWorktree(ref string) (string, error) {
 
 // materializeCommitToDir writes a commit's tracked files into targetDir.
 // This avoids invoking a system `git` binary, which is unavailable in scratch images.
+//
+// All writes go through an os.Root, so a crafted tree cannot place files
+// outside targetDir: neither with ".." in a name nor through a symlink that
+// the tree itself creates. Git rejects such trees, but go-git returns them
+// as stored. Symlinks are recreated with their original target; os.Root only
+// refuses to follow them for later writes.
 func materializeCommitToDir(commit *object.Commit, targetDir string) error {
 	tree, err := commit.Tree()
 	if err != nil {
 		return fmt.Errorf("failed to get commit tree: %w", err)
 	}
 
+	root, err := os.OpenRoot(targetDir)
+	if err != nil {
+		return fmt.Errorf("failed to open target directory: %w", err)
+	}
+	defer func() { _ = root.Close() }()
+
 	err = tree.Files().ForEach(func(file *object.File) error {
-		destination := filepath.Join(targetDir, file.Name)
-		if err := os.MkdirAll(filepath.Dir(destination), 0755); err != nil {
+		destination := filepath.FromSlash(file.Name)
+		if err := root.MkdirAll(filepath.Dir(destination), 0755); err != nil {
 			return fmt.Errorf("failed to create directory for %q: %w", file.Name, err)
 		}
 
@@ -277,7 +289,7 @@ func materializeCommitToDir(commit *object.Commit, targetDir string) error {
 			if err != nil {
 				return fmt.Errorf("failed to read symlink target for %q: %w", file.Name, err)
 			}
-			if err := os.Symlink(target, destination); err != nil {
+			if err := root.Symlink(target, destination); err != nil {
 				return fmt.Errorf("failed to create symlink %q: %w", file.Name, err)
 			}
 			return nil
@@ -288,7 +300,7 @@ func materializeCommitToDir(commit *object.Commit, targetDir string) error {
 			}
 			defer func() { _ = reader.Close() }()
 
-			output, err := os.OpenFile(destination, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, modeToPermissions(file.Mode))
+			output, err := root.OpenFile(destination, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, modeToPermissions(file.Mode))
 			if err != nil {
 				return fmt.Errorf("failed to create file %q: %w", file.Name, err)
 			}

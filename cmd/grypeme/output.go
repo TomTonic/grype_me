@@ -376,29 +376,59 @@ func validatePathInWorkspace(destPath, workspace string) error {
 // copyOutputFile copies the scan results from a temporary file to the user-specified location.
 // It handles relative paths by resolving them against the GitHub workspace.
 // Returns the absolute path to the copied file.
+//
+// Relative paths are confined to the workspace twice: validatePathInWorkspace
+// rejects ".." with a clear message, and the write itself goes through an
+// os.Root, which also refuses symlinks inside the workspace that point out of
+// it. Absolute paths are written as given.
 func copyOutputFile(srcPath, destPath string) (string, error) {
 	resolvedDest, workspace := resolveDestinationPath(destPath)
-
-	if workspace != "" {
-		if err := validatePathInWorkspace(resolvedDest, workspace); err != nil {
-			return "", err
-		}
-	}
-
-	if err := os.MkdirAll(filepath.Dir(resolvedDest), 0755); err != nil {
-		return "", fmt.Errorf("failed to create directory: %w", err)
-	}
 
 	data, err := os.ReadFile(srcPath)
 	if err != nil {
 		return "", fmt.Errorf("failed to read source: %w", err)
 	}
 
-	if err := os.WriteFile(resolvedDest, data, 0644); err != nil {
-		return "", fmt.Errorf("failed to write destination: %w", err)
+	if workspace == "" {
+		if err := os.MkdirAll(filepath.Dir(resolvedDest), 0755); err != nil {
+			return "", fmt.Errorf("failed to create directory: %w", err)
+		}
+		if err := os.WriteFile(resolvedDest, data, 0644); err != nil {
+			return "", fmt.Errorf("failed to write destination: %w", err)
+		}
+		return resolvedDest, nil
 	}
 
+	if err := validatePathInWorkspace(resolvedDest, workspace); err != nil {
+		return "", err
+	}
+	if err := writeFileInWorkspace(workspace, resolvedDest, data); err != nil {
+		return "", err
+	}
 	return resolvedDest, nil
+}
+
+// writeFileInWorkspace writes data to dest, which must lie inside workspace,
+// without following any symlink out of the workspace.
+func writeFileInWorkspace(workspace, dest string, data []byte) error {
+	rel, err := filepath.Rel(workspace, dest)
+	if err != nil {
+		return fmt.Errorf("failed to compute relative path: %w", err)
+	}
+
+	root, err := os.OpenRoot(workspace)
+	if err != nil {
+		return fmt.Errorf("failed to open workspace: %w", err)
+	}
+	defer func() { _ = root.Close() }()
+
+	if err := root.MkdirAll(filepath.Dir(rel), 0755); err != nil {
+		return fmt.Errorf("failed to create directory: %w", err)
+	}
+	if err := root.WriteFile(rel, data, 0644); err != nil {
+		return fmt.Errorf("failed to write destination: %w", err)
+	}
+	return nil
 }
 
 // resolveDestinationPath converts a relative path to an absolute path.
