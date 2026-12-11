@@ -135,7 +135,7 @@ func (c *GistClient) UpdateGist(gistID, badgeFilename, reportFilename string, fi
 func buildEndpointBadgeURL(rawURL string) string {
 	// Strip the commit hash segment: .../raw/<hash>/<file> → .../raw/<file>
 	stableURL := stripCommitHash(rawURL)
-	return fmt.Sprintf("https://img.shields.io/endpoint?url=%s", stableURL)
+	return "https://img.shields.io/endpoint?url=" + stableURL
 }
 
 // stripCommitHash removes the commit hash from a gist raw URL.
@@ -163,7 +163,7 @@ func stripCommitHash(rawURL string) string {
 func defaultGistFilenames(customBase, scanMode string) (badgeFilename, reportFilename, grypeFilename string) {
 	base := customBase
 	if base == "" {
-		base = fmt.Sprintf("grype-%s", scanMode)
+		base = "grype-" + scanMode
 	}
 	return base + ".json", base + ".md", base + "-grype.json"
 }

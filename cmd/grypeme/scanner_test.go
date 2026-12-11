@@ -122,11 +122,10 @@ func TestShouldFail(t *testing.T) {
 }
 
 func TestParseGrypeOutput(t *testing.T) {
-	tmpFile, err := os.CreateTemp("", "grype-output-*.json")
+	tmpFile, err := os.CreateTemp(t.TempDir(), "grype-output-*.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = os.Remove(tmpFile.Name()) })
 
 	grypeJSON := `{"matches": [{"vulnerability": {"id": "CVE-2021-1234", "severity": "High"}}], "descriptor": {"version": "0.106.0", "db": {"status": {"built": "2024-01-01T00:00:00Z"}}}}`
 
@@ -172,11 +171,10 @@ func TestEndToEndWithPath(t *testing.T) {
 		t.Errorf("target = %v, want prefix dir:", target)
 	}
 
-	tmpFile, err := os.CreateTemp("", "grype-test-*.json")
+	tmpFile, err := os.CreateTemp(t.TempDir(), "grype-test-*.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = os.Remove(tmpFile.Name()) })
 	if err := tmpFile.Close(); err != nil {
 		t.Fatalf("failed to close temp file: %v", err)
 	}

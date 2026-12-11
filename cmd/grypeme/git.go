@@ -63,7 +63,7 @@ func getLatestReleaseTag() (string, error) {
 	}
 
 	if len(tagNames) == 0 {
-		return "", fmt.Errorf("no release tags found in repository. Use 'scan: head' to scan the current checkout, or create a semver tag (e.g., v1.0.0)")
+		return "", errors.New("no release tags found in repository. Use 'scan: head' to scan the current checkout, or create a semver tag (e.g., v1.0.0)")
 	}
 
 	// Sort tags by semver-aware order (descending), then lexical fallback.
@@ -179,7 +179,7 @@ func isPreReleaseTag(tag string) bool {
 // It checks for invalid characters and patterns that could cause issues or security problems.
 func validateRefName(ref string) error {
 	if ref == "" {
-		return fmt.Errorf("ref name cannot be empty")
+		return errors.New("ref name cannot be empty")
 	}
 
 	// Check for control characters
@@ -200,7 +200,7 @@ func validateRefName(ref string) error {
 	// Check for invalid start/end characters
 	if strings.HasPrefix(ref, ".") || strings.HasSuffix(ref, ".") ||
 		strings.HasPrefix(ref, "/") || strings.HasSuffix(ref, "/") {
-		return fmt.Errorf("ref cannot start or end with . or /")
+		return errors.New("ref cannot start or end with . or /")
 	}
 
 	return nil
