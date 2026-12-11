@@ -407,6 +407,45 @@ func TestGenerateReport(t *testing.T) {
 	}
 }
 
+// TestGenerateReportKeepsTableIntact verifies that the vulnerability table in
+// the gist report stays readable when scanner data contains characters with a
+// meaning in Markdown, such as a pipe in a description or a multi-line text.
+//
+// This test covers generateReportAt in output.go, which turns Grype matches
+// into the Markdown table that GitHub renders in the gist.
+//
+// It feeds pipes, line breaks and link-breaking characters into every free-text
+// column and asserts that each match still yields exactly one table row with
+// seven cells and an intact source link.
+func TestGenerateReportKeepsTableIntact(t *testing.T) {
+	output := &GrypeOutput{Matches: []GrypeMatch{
+		makeMatch("CVE-2026-0001", "High", "pkg|name", "1.0|beta", []string{"1.1", "2.0|rc"},
+			"first line\nsecond | line\r\nthird", "https://example.com/a b(c)|d"),
+		makeMatch("CVE-2026-0002", "Low", "plain", "1.0", nil, "carriage\rreturn", ""),
+	}}
+	stats := calculateStats(output)
+	report := generateReportAt(output, stats, "head", "", time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
+
+	var rows []string
+	for line := range strings.Lines(report) {
+		if strings.HasPrefix(line, "| CVE-") {
+			rows = append(rows, strings.TrimSuffix(line, "\n"))
+		}
+	}
+	if len(rows) != len(output.Matches) {
+		t.Fatalf("got %d table rows, want %d:\n%s", len(rows), len(output.Matches), report)
+	}
+	for _, row := range rows {
+		// A row with seven cells has eight unescaped pipes.
+		if got := strings.Count(row, "|") - strings.Count(row, `\|`); got != 8 {
+			t.Errorf("row has %d cell separators, want 8: %s", got, row)
+		}
+	}
+	if !strings.Contains(rows[0], "[link](https://example.com/a%20b%28c%29%7Cd)") {
+		t.Errorf("source link not encoded as expected: %s", rows[0])
+	}
+}
+
 func TestGenerateReport_NoVulnerabilities(t *testing.T) {
 	output := &GrypeOutput{Matches: []GrypeMatch{}}
 	output.Descriptor.Version = "0.87.0"
