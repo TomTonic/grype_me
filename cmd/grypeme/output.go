@@ -3,11 +3,14 @@
 package main
 
 import (
+	"cmp"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -163,6 +166,14 @@ func determineBadgeColor(stats VulnerabilityStats) string {
 	}
 }
 
+// endpointBadge is the shields.io endpoint schema; field order is output order.
+type endpointBadge struct {
+	SchemaVersion int    `json:"schemaVersion"`
+	Label         string `json:"label"`
+	Message       string `json:"message"`
+	Color         string `json:"color"`
+}
+
 // generateBadgeJSON creates a shields.io endpoint badge JSON for use with gists.
 // This JSON is consumed by shields.io/endpoint to render a dynamic badge.
 func generateBadgeJSON(stats VulnerabilityStats, grypeVersion, dbBuilt, scanMode string) string {
@@ -174,11 +185,16 @@ func generateBadgeJSON(stats VulnerabilityStats, grypeVersion, dbBuilt, scanMode
 			message = fmt.Sprintf("db %s: %s", dbDate, message)
 		}
 	}
-	color := determineBadgeColor(stats)
 
-	// Minimal JSON without external dependencies
-	return fmt.Sprintf(`{"schemaVersion":1,"label":"%s","message":"%s","color":"%s"}`,
-		escapeJSON(label), escapeJSON(message), escapeJSON(color))
+	// The error is impossible here: the struct holds only an int and strings,
+	// and invalid UTF-8 is replaced instead of rejected.
+	badge, _ := json.Marshal(endpointBadge{
+		SchemaVersion: 1,
+		Label:         label,
+		Message:       message,
+		Color:         determineBadgeColor(stats),
+	}, jsontext.AllowInvalidUTF8(true))
+	return string(badge)
 }
 
 // generateReport creates a Markdown vulnerability report suitable for storing in a gist.
@@ -254,15 +270,12 @@ func generateReportAt(output *GrypeOutput, stats VulnerabilityStats, scanMode, d
 
 // sortMatches returns a copy of matches sorted by severity (critical first), then by CVE ID.
 func sortMatches(matches []GrypeMatch) []GrypeMatch {
-	sorted := make([]GrypeMatch, len(matches))
-	copy(sorted, matches)
-	sort.Slice(sorted, func(i, j int) bool {
-		si := severityOrder(sorted[i].Vulnerability.Severity)
-		sj := severityOrder(sorted[j].Vulnerability.Severity)
-		if si != sj {
-			return si < sj
-		}
-		return sorted[i].Vulnerability.ID < sorted[j].Vulnerability.ID
+	sorted := slices.Clone(matches)
+	slices.SortFunc(sorted, func(a, b GrypeMatch) int {
+		return cmp.Or(
+			cmp.Compare(severityOrder(a.Vulnerability.Severity), severityOrder(b.Vulnerability.Severity)),
+			strings.Compare(a.Vulnerability.ID, b.Vulnerability.ID),
+		)
 	})
 	return sorted
 }
@@ -294,15 +307,6 @@ func truncate(s string, maxLen int) string {
 		return "…"
 	}
 	return string([]rune(s)[:maxLen-1]) + "…"
-}
-
-// escapeJSON escapes a string for embedding in a JSON value.
-func escapeJSON(s string) string {
-	s = strings.ReplaceAll(s, `\`, `\\`)
-	s = strings.ReplaceAll(s, `"`, `\"`)
-	s = strings.ReplaceAll(s, "\n", `\n`)
-	s = strings.ReplaceAll(s, "\t", `\t`)
-	return s
 }
 
 // validatePathInWorkspace ensures the destination path is within the workspace directory.

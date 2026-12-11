@@ -103,11 +103,7 @@ func TestHandleRepoScanHead(t *testing.T) {
 
 func TestGetLatestReleaseTagPrefersStable(t *testing.T) {
 	repoDir := setupTestRepoWithTags(t)
-	oldWD, _ := os.Getwd()
-	t.Cleanup(func() { _ = os.Chdir(oldWD) })
-	if err := os.Chdir(repoDir); err != nil {
-		t.Fatalf("chdir failed: %v", err)
-	}
+	t.Chdir(repoDir)
 
 	tag, err := getLatestReleaseTag()
 	if err != nil {
@@ -120,11 +116,7 @@ func TestGetLatestReleaseTagPrefersStable(t *testing.T) {
 
 func TestCheckoutToWorktreeByTag(t *testing.T) {
 	repoDir := setupTestRepoWithTags(t)
-	oldWD, _ := os.Getwd()
-	t.Cleanup(func() { _ = os.Chdir(oldWD) })
-	if err := os.Chdir(repoDir); err != nil {
-		t.Fatalf("chdir failed: %v", err)
-	}
+	t.Chdir(repoDir)
 
 	worktreeDir, err := checkoutToWorktree("v1.0.0")
 	if err != nil {
@@ -140,11 +132,7 @@ func TestCheckoutToWorktreeByTag(t *testing.T) {
 func TestCheckoutToWorktreePreservesExecutableMode(t *testing.T) {
 	repoDir, tag := setupRepoWithExecutableFile(t)
 
-	oldWD, _ := os.Getwd()
-	t.Cleanup(func() { _ = os.Chdir(oldWD) })
-	if err := os.Chdir(repoDir); err != nil {
-		t.Fatalf("chdir failed: %v", err)
-	}
+	t.Chdir(repoDir)
 
 	worktreeDir, err := checkoutToWorktree(tag)
 	if err != nil {
@@ -169,11 +157,7 @@ func TestCheckoutToWorktreeRecreatesSymlink(t *testing.T) {
 
 	repoDir, tag := setupRepoWithSymlink(t)
 
-	oldWD, _ := os.Getwd()
-	t.Cleanup(func() { _ = os.Chdir(oldWD) })
-	if err := os.Chdir(repoDir); err != nil {
-		t.Fatalf("chdir failed: %v", err)
-	}
+	t.Chdir(repoDir)
 
 	worktreeDir, err := checkoutToWorktree(tag)
 	if err != nil {

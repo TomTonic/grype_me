@@ -2,11 +2,13 @@
 package main
 
 import (
+	"cmp"
+	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -41,7 +43,7 @@ func getLatestReleaseTag() (string, error) {
 		Force:    true,
 		Tags:     git.AllTags,
 	})
-	if err != nil && err != git.NoErrAlreadyUpToDate {
+	if err != nil && !errors.Is(err, git.NoErrAlreadyUpToDate) {
 		fmt.Printf("Warning: Could not fetch tags: %v\n", err)
 	}
 
@@ -65,9 +67,7 @@ func getLatestReleaseTag() (string, error) {
 	}
 
 	// Sort tags by semver-aware order (descending), then lexical fallback.
-	sort.Slice(tagNames, func(i, j int) bool {
-		return compareTagsDesc(tagNames[i], tagNames[j]) < 0
-	})
+	slices.SortFunc(tagNames, compareTagsDesc)
 
 	// Find the first stable (non-pre-release) tag
 	for _, tag := range tagNames {
@@ -88,45 +88,37 @@ func compareTagsDesc(a, b string) int {
 	bv, bok := parseTagVersion(b)
 
 	if aok && bok {
-		if av.major != bv.major {
-			return bv.major - av.major
-		}
-		if av.minor != bv.minor {
-			return bv.minor - av.minor
-		}
-		if av.patch != bv.patch {
-			return bv.patch - av.patch
-		}
-		// Stable releases sort before pre-releases.
-		if av.pre == "" && bv.pre != "" {
-			return -1
-		}
-		if av.pre != "" && bv.pre == "" {
-			return 1
-		}
-		if av.pre != bv.pre {
-			if av.pre > bv.pre {
-				return -1
-			}
-			return 1
-		}
+		return cmp.Or(
+			cmp.Compare(bv.major, av.major),
+			cmp.Compare(bv.minor, av.minor),
+			cmp.Compare(bv.patch, av.patch),
+			comparePreReleaseDesc(av.pre, bv.pre),
+		)
+	}
+
+	if aok {
+		return -1
+	}
+	if bok {
+		return 1
+	}
+
+	return strings.Compare(b, a)
+}
+
+// comparePreReleaseDesc orders the pre-release parts of two otherwise equal
+// versions: stable releases (empty part) come first, the rest descending.
+func comparePreReleaseDesc(a, b string) int {
+	if a == b {
 		return 0
 	}
-
-	if aok && !bok {
+	if a == "" {
 		return -1
 	}
-	if !aok && bok {
+	if b == "" {
 		return 1
 	}
-
-	if a > b {
-		return -1
-	}
-	if a < b {
-		return 1
-	}
-	return 0
+	return strings.Compare(b, a)
 }
 
 type tagVersion struct {
@@ -138,12 +130,7 @@ type tagVersion struct {
 
 func parseTagVersion(tag string) (tagVersion, bool) {
 	normalized := strings.TrimPrefix(strings.TrimPrefix(tag, "v"), "V")
-	parts := strings.SplitN(normalized, "-", 2)
-	core := parts[0]
-	pre := ""
-	if len(parts) == 2 {
-		pre = parts[1]
-	}
+	core, pre, _ := strings.Cut(normalized, "-")
 
 	nums := strings.Split(core, ".")
 	if len(nums) == 0 || len(nums) > 3 {
@@ -172,13 +159,12 @@ func isPreReleaseTag(tag string) bool {
 	// Remove version prefix (v or V)
 	normalized := strings.TrimPrefix(strings.TrimPrefix(tag, "v"), "V")
 
-	parts := strings.SplitN(normalized, "-", 2)
-	if len(parts) < 2 {
+	versionPart, preRelease, found := strings.Cut(normalized, "-")
+	if !found {
 		return false // No hyphen, not a pre-release
 	}
 
 	// Verify the first part looks like a version number (digits and dots only)
-	versionPart := parts[0]
 	for _, char := range versionPart {
 		if char != '.' && (char < '0' || char > '9') {
 			return false // Not a valid version format
@@ -186,7 +172,7 @@ func isPreReleaseTag(tag string) bool {
 	}
 
 	// Must have both a valid version part and a pre-release identifier
-	return len(versionPart) > 0 && len(parts[1]) > 0
+	return versionPart != "" && preRelease != ""
 }
 
 // validateRefName validates a Git reference name for safety and correctness.
