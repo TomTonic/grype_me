@@ -3,6 +3,7 @@ package main
 
 import (
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -47,11 +48,11 @@ func validateArtifactModes(config Config) error {
 	artifactModeCount := countNonEmpty(config.Image, config.Path, config.SBOM)
 
 	if artifactModeCount > 1 {
-		return fmt.Errorf("only one of image, path, or sbom can be specified")
+		return errors.New("only one of image, path, or sbom can be specified")
 	}
 
 	if artifactModeCount > 0 && config.Scan != "" {
-		return fmt.Errorf("scan cannot be used together with image, path, or sbom")
+		return errors.New("scan cannot be used together with image, path, or sbom")
 	}
 
 	return nil

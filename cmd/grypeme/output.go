@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -44,11 +45,11 @@ func setOutputs(stats VulnerabilityStats, output *GrypeOutput, jsonPath, scanMod
 	outputs := map[string]string{
 		"grype-version": output.Descriptor.Version,
 		"db-version":    output.DBBuilt(),
-		"cve-count":     fmt.Sprintf("%d", stats.Total),
-		"critical":      fmt.Sprintf("%d", stats.Critical),
-		"high":          fmt.Sprintf("%d", stats.High),
-		"medium":        fmt.Sprintf("%d", stats.Medium),
-		"low":           fmt.Sprintf("%d", stats.Low),
+		"cve-count":     strconv.Itoa(stats.Total),
+		"critical":      strconv.Itoa(stats.Critical),
+		"high":          strconv.Itoa(stats.High),
+		"medium":        strconv.Itoa(stats.Medium),
+		"low":           strconv.Itoa(stats.Low),
 		"badge-url":     badgeURL,
 	}
 
@@ -88,7 +89,7 @@ func printSummary(stats VulnerabilityStats, output *GrypeOutput) {
 // buildBadgeLabel creates the badge label with the Grype version.
 // Format: "✊ grype <version>" (e.g., "✊ grype 0.87.0").
 func buildBadgeLabel(grypeVersion string) string {
-	return fmt.Sprintf("✊ grype %s", grypeVersion)
+	return "✊ grype " + grypeVersion
 }
 
 // extractDBDate extracts the date portion (YYYY-MM-DD) from a timestamp.
