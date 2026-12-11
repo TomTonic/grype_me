@@ -202,8 +202,7 @@ func TestRunFailsBuildAtSeverityCutoff(t *testing.T) {
 // This test covers the error paths of run and executeScan in main.go.
 //
 // Each case breaks one step (configuration, database update, Grype itself,
-// result parsing) and asserts that run returns an error, naming the step
-// where the message is reliable.
+// result parsing) and asserts that run returns an error naming that step.
 func TestRunReportsErrors(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -216,10 +215,8 @@ func TestRunReportsErrors(t *testing.T) {
 			map[string]string{"IMAGE": "alpine:latest"}, nil, "failed to determine scan target"},
 		{"names a failed database update", sampleGrypeResult,
 			map[string]string{"DB-UPDATE": "true"}, map[string]string{"FAKE_GRYPE_DB_EXIT": "1"}, "failed to update grype database"},
-		// Only asserts failure: the message currently comes from parsing the
-		// empty result file instead of naming the grype failure.
-		{"fails when grype crashes without result", "",
-			nil, map[string]string{"FAKE_GRYPE_EXIT": "2"}, ""},
+		{"names a grype crash without result", "",
+			nil, map[string]string{"FAKE_GRYPE_EXIT": "2"}, "grype scan failed: exit status 2"},
 		{"names an unreadable result", "not json",
 			nil, nil, "failed to parse grype output"},
 	}
