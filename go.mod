@@ -2,7 +2,7 @@ module github.com/TomTonic/grype_me
 
 go 1.27.5
 
-require github.com/go-git/go-git/v5 v5.19.4
+require github.com/go-git/go-git/v5 v5.19.5
 
 require (
 	dario.cat/mergo v1.0.2 // indirect
