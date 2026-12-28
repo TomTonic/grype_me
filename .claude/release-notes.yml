@@ -7,13 +7,13 @@ core_dependencies:
   - module: github.com/anchore/grype
     name: grype
 
-known_not_applicable:
-  - id: GO-2026-5932
-    reason: >-
-      golang.org/x/crypto/openpgp is unmaintained and has no upstream fix. It
-      is only pulled in transitively by go-git; govulncheck confirms the
-      action neither imports nor calls the affected package.
+# Currently none. GO-2026-5932 was removed after it was fixed in
+# golang.org/x/crypto v0.61.0 (shipped in v1.3.25-release).
+known_not_applicable: []
 
 changelog_sources:
   - module: github.com/anchore/grype
     url: https://github.com/anchore/grype/releases
+  # Direct dependency for all Git operations (see SECURITY-HARDENING.md).
+  - module: github.com/go-git/go-git/v5
+    url: https://github.com/go-git/go-git/releases
